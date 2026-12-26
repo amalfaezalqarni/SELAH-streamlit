@@ -1,0 +1,6 @@
+/* Arabic: the whole page runs from right to left. */
+.stApp{direction:rtl}
+.stApp,.stApp button,.stApp input,.stApp textarea{font-family:'IBM Plex Sans Arabic',Inter,sans-serif}
+.stApp [data-testid=stMarkdownContainer],.stApp label,.stApp input{text-align:right}
+[data-testid=stSidebar]{direction:rtl}
+.ltr,audio,[data-testid=stVegaLiteChart]{direction:ltr}

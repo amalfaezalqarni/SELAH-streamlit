@@ -1,0 +1,717 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: auth
+    description: Sign-in
+  - name: users
+    description: Accounts
+  - name: analytics
+    description: Supervisor analytics
+  - name: recordings
+    description: Call recordings and their transcripts
+paths:
+  /auth/login:
+    post:
+      operationId: signIn
+      tags: [auth]
+      summary: Sign in; sets an HTTP-only cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignIn"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Error"
+  /auth/logout:
+    post:
+      operationId: signOut
+      tags: [auth]
+      summary: Sign out
+      responses:
+        "204":
+          description: Done
+        default:
+          $ref: "#/components/responses/Error"
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: The signed-in user
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Error"
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: All accounts (supervisors only)
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Add an account (supervisors only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUser"
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Error"
+  /users/{id}:
+    patch:
+      operationId: updateUser
+      tags: [users]
+      summary: Switch an account on or off, or set a new password (supervisors only)
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserChange"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Error"
+  /analytics:
+    get:
+      operationId: getAnalytics
+      tags: [analytics]
+      summary: Totals over finished calls (supervisors only)
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: employeeId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: emotion
+          in: query
+          schema: { $ref: "#/components/schemas/Emotion" }
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Analytics"
+        default:
+          $ref: "#/components/responses/Error"
+  /recordings:
+    get:
+      operationId: listRecordings
+      tags: [recordings]
+      summary: List recordings, newest first
+      responses:
+        "200":
+          description: Recordings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Recording"
+    post:
+      operationId: uploadRecording
+      tags: [recordings]
+      summary: Upload a recording and queue it for transcription
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/RecordingUpload"
+      responses:
+        "201":
+          description: Stored and queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recording"
+        default:
+          $ref: "#/components/responses/Error"
+  /recordings/{id}:
+    patch:
+      operationId: updateRecording
+      tags: [recordings]
+      summary: Set the employee or share the report (supervisors only)
+      parameters:
+        - $ref: "#/components/parameters/RecordingId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordingChange"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recording"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteRecording
+      tags: [recordings]
+      summary: Delete a recording, its audio and its transcript
+      parameters:
+        - $ref: "#/components/parameters/RecordingId"
+      responses:
+        "204":
+          description: Deleted
+        default:
+          $ref: "#/components/responses/Error"
+  /recordings/{id}/retry:
+    post:
+      operationId: retryRecording
+      tags: [recordings]
+      summary: Queue a failed recording again
+      parameters:
+        - $ref: "#/components/parameters/RecordingId"
+      responses:
+        "200":
+          description: Queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recording"
+        default:
+          $ref: "#/components/responses/Error"
+  /recordings/{id}/transcript:
+    get:
+      operationId: getTranscript
+      tags: [recordings]
+      summary: Transcript with a start and end time for each speech chunk
+      parameters:
+        - $ref: "#/components/parameters/RecordingId"
+      responses:
+        "200":
+          description: Transcript so far; complete when status is Processed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transcript"
+        default:
+          $ref: "#/components/responses/Error"
+  /recordings/{id}/analyze:
+    post:
+      operationId: analyzeRecording
+      tags: [recordings]
+      summary: Start a new recording or continue a stopped analysis
+      parameters:
+        - $ref: "#/components/parameters/RecordingId"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recording"
+        default:
+          $ref: "#/components/responses/Error"
+  /recordings/{id}/speakers:
+    put:
+      operationId: setSpeakers
+      tags: [recordings]
+      summary: Say who is who; the analysis then runs again
+      parameters:
+        - $ref: "#/components/parameters/RecordingId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpeakerRoles"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recording"
+        default:
+          $ref: "#/components/responses/Error"
+  /recordings/{id}/analysis:
+    get:
+      operationId: getAnalysis
+      tags: [recordings]
+      summary: Transcript, emotions and the report if it may be read
+      parameters:
+        - $ref: "#/components/parameters/RecordingId"
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Analysis"
+        default:
+          $ref: "#/components/responses/Error"
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+components:
+  parameters:
+    RecordingId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Error:
+      description: Request failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+  schemas:
+    ErrorBody:
+      type: object
+      properties:
+        message:
+          type: string
+      required: [message]
+    RecordingUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+      required: [file]
+    RecordingStatus:
+      type: string
+      enum: [Uploaded, Processing, Processed, Failed]
+    Recording:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        sizeBytes:
+          type: integer
+        status:
+          $ref: "#/components/schemas/RecordingStatus"
+        errorMessage:
+          type: [string, "null"]
+        durationSec:
+          type: [number, "null"]
+        chunksTotal:
+          type: [integer, "null"]
+        chunksDone:
+          type: integer
+        engine:
+          type: [string, "null"]
+        stage:
+          type: string
+          enum: [transcribing, speakers, voice, text, report, done]
+        analysisNote:
+          type: [string, "null"]
+        employeeId:
+          type: [string, "null"]
+        reportShared:
+          type: boolean
+      required: [id, fileName, createdAt, sizeBytes, status, errorMessage, durationSec, chunksTotal, chunksDone, engine, stage, analysisNote, employeeId, reportShared]
+    TranscriptSegment:
+      type: object
+      properties:
+        startSec:
+          type: number
+        endSec:
+          type: number
+        text:
+          type: string
+        speaker:
+          type: [integer, "null"]
+        overlap:
+          type: boolean
+        role:
+          $ref: "#/components/schemas/SpeakerRole"
+      required: [startSec, endSec, text, speaker, overlap, role]
+    Transcript:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/RecordingStatus"
+        engine:
+          type: [string, "null"]
+        segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/TranscriptSegment"
+      required: [status, engine, segments]
+    UserRole:
+      type: string
+      enum: [supervisor, employee]
+    SpeakerRole:
+      type: string
+      enum: [customer, employee, unknown]
+    Emotion:
+      type: string
+      enum: [Anger, Frustration, Annoyance, Sadness, Disappointment, Anxiety, Fear, Confusion, Dissatisfaction, Happiness, Satisfaction, Joy, Gratitude, Relief, Neutrality]
+    IssueCategory:
+      type: string
+      enum: [technical_fault, billing, delay, repeated_contact, staff_behaviour, product_quality, cancellation_or_refund, information_request, other]
+    Agreement:
+      type: string
+      enum: [agrees, conflicts, no_voice_signal, voice_missing]
+    CueStatus:
+      type: string
+      enum: [possible, not_detected, unclear]
+    Tone:
+      type: string
+      enum: [positive, negative, neutral]
+    ReportStatus:
+      type: string
+      enum: [not_ready, not_shared, available]
+    CallPart:
+      type: string
+      enum: [start, middle, end]
+    ChannelMode:
+      type: string
+      enum: [separate, mixed]
+    SpeakerSource:
+      type: string
+      enum: [words, channel, person]
+    SignIn:
+      type: object
+      properties:
+        username: { type: string }
+        password: { type: string }
+      required: [username, password]
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        username: { type: string }
+        displayName: { type: string }
+        role: { $ref: "#/components/schemas/UserRole" }
+        active: { type: boolean }
+      required: [id, username, displayName, role, active]
+    NewUser:
+      type: object
+      properties:
+        username: { type: string }
+        displayName: { type: string }
+        role: { $ref: "#/components/schemas/UserRole" }
+        password: { type: string }
+      required: [username, displayName, role, password]
+    UserChange:
+      type: object
+      properties:
+        active: { type: boolean }
+        password: { type: string }
+    RecordingChange:
+      type: object
+      properties:
+        employeeId: { type: [string, "null"] }
+        reportShared: { type: boolean }
+    SpeakerRoles:
+      type: object
+      properties:
+        roles: { type: array, items: { $ref: "#/components/schemas/SpeakerRole" } }
+      required: [roles]
+    Speaker:
+      type: object
+      properties:
+        id: { type: integer }
+        role: { $ref: "#/components/schemas/SpeakerRole" }
+        confidence: { type: number }
+        evidence: { type: array, items: { type: string } }
+        source: { $ref: "#/components/schemas/SpeakerSource" }
+        speechSec: { type: number }
+      required: [id, role, confidence, evidence, source, speechSec]
+    Appraisal:
+      type: object
+      properties:
+        goal: { type: string }
+        responsible: { type: string }
+      required: [goal, responsible]
+    TextEmotion:
+      type: object
+      properties:
+        primary: { $ref: "#/components/schemas/Emotion" }
+        secondary: { oneOf: [{ $ref: "#/components/schemas/Emotion" }, { type: "null" }] }
+        intensity: { type: integer }
+        confidence: { type: integer }
+        indicators: { type: array, items: { type: string } }
+        evidence: { type: string }
+        appraisal: { $ref: "#/components/schemas/Appraisal" }
+        negation: { type: boolean }
+        sarcasm: { type: boolean }
+      required: [primary, secondary, intensity, confidence, indicators, evidence, appraisal, negation, sarcasm]
+    CombinedEmotion:
+      type: object
+      properties:
+        primary: { $ref: "#/components/schemas/Emotion" }
+        secondary: { oneOf: [{ $ref: "#/components/schemas/Emotion" }, { type: "null" }] }
+        intensity: { type: integer }
+        confidence: { type: integer }
+        agreement: { $ref: "#/components/schemas/Agreement" }
+        needsReview: { type: boolean }
+      required: [primary, secondary, intensity, confidence, agreement, needsReview]
+    Sentence:
+      type: object
+      properties:
+        id: { type: integer }
+        text: { type: string }
+        textEmotion: { $ref: "#/components/schemas/TextEmotion" }
+        combined: { $ref: "#/components/schemas/CombinedEmotion" }
+      required: [id, text, textEmotion, combined]
+    VoiceModel:
+      type: object
+      properties:
+        label: { type: string }
+        confidence: { type: number }
+        probabilities: { type: object, additionalProperties: { type: number } }
+        sounds: { type: object, additionalProperties: { type: number } }
+      required: [label, confidence, probabilities, sounds]
+    Prosody:
+      type: object
+      properties:
+        pitchHz: { type: [number, "null"] }
+        pitchRangeSemitones: { type: [number, "null"] }
+        levelDb: { type: number }
+        wordsPerSecond: { type: [number, "null"] }
+        pauseShare: { type: number }
+        brightnessDb: { type: number }
+        tremorSemitones: { type: [number, "null"] }
+      required: [pitchHz, pitchRangeSemitones, levelDb, wordsPerSecond, pauseShare, brightnessDb, tremorSemitones]
+    RelativeVoice:
+      type: object
+      properties:
+        pitchSemitones: { type: [number, "null"] }
+        levelDb: { type: number }
+        rateRatio: { type: [number, "null"] }
+        brightnessDb: { type: number }
+      required: [pitchSemitones, levelDb, rateRatio, brightnessDb]
+    VoiceCue:
+      type: object
+      properties:
+        status: { $ref: "#/components/schemas/CueStatus" }
+        basis: { type: string }
+      required: [status, basis]
+    VoiceCues:
+      type: object
+      properties:
+        shouting: { $ref: "#/components/schemas/VoiceCue" }
+        crying: { $ref: "#/components/schemas/VoiceCue" }
+        trembling: { $ref: "#/components/schemas/VoiceCue" }
+      required: [shouting, crying, trembling]
+    VoiceEmotion:
+      type: object
+      properties:
+        model: { $ref: "#/components/schemas/VoiceModel" }
+        prosody: { $ref: "#/components/schemas/Prosody" }
+        relative: { oneOf: [{ $ref: "#/components/schemas/RelativeVoice" }, { type: "null" }] }
+        cues: { $ref: "#/components/schemas/VoiceCues" }
+      required: [model, prosody, relative, cues]
+    AnalysisSegment:
+      type: object
+      properties:
+        id: { type: integer }
+        startSec: { type: number }
+        endSec: { type: number }
+        text: { type: string }
+        speaker: { type: [integer, "null"] }
+        role: { $ref: "#/components/schemas/SpeakerRole" }
+        overlap: { type: boolean }
+        voice: { oneOf: [{ $ref: "#/components/schemas/VoiceEmotion" }, { type: "null" }] }
+        sentences: { type: array, items: { $ref: "#/components/schemas/Sentence" } }
+      required: [id, startSec, endSec, text, speaker, role, overlap, voice, sentences]
+    Phase:
+      type: object
+      properties:
+        part: { $ref: "#/components/schemas/CallPart" }
+        emotion: { $ref: "#/components/schemas/Emotion" }
+        intensity: { type: integer }
+      required: [part, emotion, intensity]
+    EmotionTurn:
+      type: object
+      properties:
+        segment: { type: integer }
+        sentence: { type: integer }
+        startSec: { type: number }
+        from: { $ref: "#/components/schemas/Emotion" }
+        to: { $ref: "#/components/schemas/Emotion" }
+      required: [segment, sentence, startSec, from, to]
+    Course:
+      type: object
+      properties:
+        phases: { type: array, items: { $ref: "#/components/schemas/Phase" } }
+        turns: { type: array, items: { $ref: "#/components/schemas/EmotionTurn" } }
+        dominant: { oneOf: [{ $ref: "#/components/schemas/Emotion" }, { type: "null" }] }
+        satisfaction: { type: [integer, "null"] }
+      required: [phases, turns, dominant, satisfaction]
+    Bilingual:
+      type: object
+      properties:
+        en: { type: string }
+        ar: { type: string }
+      required: [en, ar]
+    Supported:
+      type: object
+      properties:
+        en: { type: string }
+        ar: { type: string }
+        segments: { type: array, items: { type: integer } }
+      required: [en, ar, segments]
+    CallReport:
+      type: object
+      properties:
+        category: { $ref: "#/components/schemas/IssueCategory" }
+        summary: { $ref: "#/components/schemas/Bilingual" }
+        mainIssue: { $ref: "#/components/schemas/Supported" }
+        complaints: { type: array, items: { $ref: "#/components/schemas/Supported" } }
+        requests: { type: array, items: { $ref: "#/components/schemas/Supported" } }
+        conclusions: { type: array, items: { $ref: "#/components/schemas/Supported" } }
+        model: { type: string }
+        createdAt: { type: string }
+      required: [category, summary, mainIssue, complaints, requests, conclusions, model, createdAt]
+    Analysis:
+      type: object
+      properties:
+        recording: { $ref: "#/components/schemas/Recording" }
+        employeeName: { type: [string, "null"] }
+        channelMode: { oneOf: [{ $ref: "#/components/schemas/ChannelMode" }, { type: "null" }] }
+        speakers: { type: array, items: { $ref: "#/components/schemas/Speaker" } }
+        segments: { type: array, items: { $ref: "#/components/schemas/AnalysisSegment" } }
+        course: { $ref: "#/components/schemas/Course" }
+        timings: { type: object, additionalProperties: { type: number } }
+        report: { oneOf: [{ $ref: "#/components/schemas/CallReport" }, { type: "null" }] }
+        reportStatus: { $ref: "#/components/schemas/ReportStatus" }
+      required: [recording, employeeName, channelMode, speakers, segments, course, timings, report, reportStatus]
+    EmotionCount:
+      type: object
+      properties:
+        emotion: { $ref: "#/components/schemas/Emotion" }
+        tone: { $ref: "#/components/schemas/Tone" }
+        sentences: { type: integer }
+        calls: { type: integer }
+      required: [emotion, tone, sentences, calls]
+    ComplaintCount:
+      type: object
+      properties:
+        category: { $ref: "#/components/schemas/IssueCategory" }
+        calls: { type: integer }
+      required: [category, calls]
+    EmployeeStats:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        calls: { type: integer }
+        satisfaction: { type: [integer, "null"] }
+        negativeEndings: { type: integer }
+      required: [id, name, calls, satisfaction, negativeEndings]
+    AnalysedCall:
+      type: object
+      properties:
+        id: { type: string }
+        fileName: { type: string }
+        createdAt: { type: string }
+        durationSec: { type: [number, "null"] }
+        employeeId: { type: [string, "null"] }
+        employeeName: { type: [string, "null"] }
+        category: { $ref: "#/components/schemas/IssueCategory" }
+        mainIssue: { $ref: "#/components/schemas/Bilingual" }
+        dominant: { oneOf: [{ $ref: "#/components/schemas/Emotion" }, { type: "null" }] }
+        satisfaction: { type: [integer, "null"] }
+        complaints: { type: integer }
+        needsReview: { type: integer }
+      required: [id, fileName, createdAt, durationSec, employeeId, employeeName, category, mainIssue, dominant, satisfaction, complaints, needsReview]
+    Analytics:
+      type: object
+      properties:
+        totalCalls: { type: integer }
+        totalSeconds: { type: number }
+        satisfaction: { type: [integer, "null"] }
+        negativeEndings: { type: integer }
+        emotions: { type: array, items: { $ref: "#/components/schemas/EmotionCount" } }
+        complaints: { type: array, items: { $ref: "#/components/schemas/ComplaintCount" } }
+        employees: { type: array, items: { $ref: "#/components/schemas/EmployeeStats" } }
+        calls: { type: array, items: { $ref: "#/components/schemas/AnalysedCall" } }
+      required: [totalCalls, totalSeconds, satisfaction, negativeEndings, emotions, complaints, employees, calls]
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+

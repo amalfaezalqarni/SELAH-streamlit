@@ -1,0 +1,49 @@
+[server]
+maxUploadSize = 500
+enableStaticServing = true
+# Without this, Streamlit asks for an email address on its first start.
+showEmailPrompt = false
+# Only this computer can open SELAH. To let others in your company open it, read
+# "Let colleagues use it" in the README first.
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[theme]
+base = "light"
+primaryColor = "#1672e8"
+backgroundColor = "#f3f5f8"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#263445"
+linkColor = "#1672e8"
+borderColor = "#e4e9ef"
+baseRadius = "6px"
+baseFontSize = 14
+font = "Inter, 'IBM Plex Sans Arabic', sans-serif"
+showWidgetBorder = true
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/Inter.woff2"
+weight = "100 900"
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans Arabic"
+url = "app/static/IBMPlexSansArabic-Regular.ttf"
+weight = 400
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans Arabic"
+url = "app/static/IBMPlexSansArabic-Bold.ttf"
+weight = 700
+
+[theme.sidebar]
+backgroundColor = "#142a3e"
+secondaryBackgroundColor = "#1d3852"
+textColor = "#d4deea"
+borderColor = "#2a4057"
